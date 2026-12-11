@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project>
+  <name>di-example</name>
+  <version>0.1.0</version>
+  <compilers>
+    <compiler>
+      <name>blaise</name>
+      <minimumVersion>0.17.0-SNAPSHOT</minimumVersion>
+    </compiler>
+  </compilers>
+  <build>
+    <mainSource>Example.pas</mainSource>
+    <compilerOptions>
+      <option>--no-incremental</option>
+    </compilerOptions>
+    <unitPaths>
+      <path>../../src/main/pascal</path>
+    </unitPaths>
+  </build>
+</project>

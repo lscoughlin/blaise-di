@@ -1,0 +1,69 @@
+= Using the container
+
+Import `blaise.di` and, for observer types, `blaise.di.observer`. Pass a named function with `@` or a typed closure when registering a factory. Registering an empty factory reference raises an exception.
+
+== API
+
+[source,pascal]
+----
+function ContainerBuilder(): TContainerBuilder;
+
+type
+  TFactoryMethod<T> = reference to function(Container: TContainer): T;
+
+  // TContainerBuilder methods
+  function RegisterInstance<T>(const Instance: T;
+    const Qualifier: string = ''): TRegistration<T>;
+  function RegisterFactory<T>(const Factory: TFactoryMethod<T>;
+    const Qualifier: string = ''): TRegistration<T>;
+  function WithObserver(const Observer: IContainerObserver): TContainerBuilder;
+  function Build(): TContainer;
+
+  // TRegistration<T> methods
+  function Expose<U>(): TRegistration<T>;
+  function Eager(): TRegistration<T>;
+
+  // TContainer methods
+  function InstanceOf<T>(const Qualifier: string = ''): T;
+  function ListOf<T>(const Qualifier: string = ''): TList<T>;
+----
+
+An omitted qualifier selects unqualified registrations. Both lookup methods preserve registration order. `InstanceOf<T>()` returns the first match and raises `EDIRegistrationMissing` if there is none. `ListOf<T>()` returns a fresh list, which is empty if no registration matches.
+
+== Constructor injection and exposure
+
+[source,pascal]
+----
+Builder := ContainerBuilder();
+Builder.RegisterInstance<IClock>(Clock);
+Registration := Builder.RegisterFactory<TUsers>(@MakeUsers, 'primary');
+Registration := Registration.Expose<TRepository>().Eager();
+Container := Builder.Build();
+Users := Container.InstanceOf<TUsers>('primary');
+Repositories := Container.ListOf<TRepository>('primary');
+----
+
+`MakeUsers` can call `Container.InstanceOf<IClock>()` and pass the result to the `TUsers` constructor. Exposure keeps the qualifier and shares the same object. Registrations without `Eager()` initialize on first lookup. To choose eager before exposure, use separate statements:
+
+[source,pascal]
+----
+Registration := Registration.Eager();
+Registration.Expose<TRepository>();
+----
+
+This split is required by the current compiler when a generic method follows a call. Register a factory object as an instance when the application needs fresh products on demand; resolve the object and call its creation method. Pass an `IContainerObserver` to `WithObserver` for logging or metrics. See link:../examples/basic/src/main/pascal/Example.pas[the complete example], which demonstrates constructor injection, qualified lookup, eager exposure, a factory object, and an observer.
+
+== Build and run
+
+From the repository root, with `pasbuild` on PATH and `BLAISE` set to the absolute path of the tested Blaise 0.17.0-SNAPSHOT compiler:
+
+[source,sh]
+----
+pasbuild compile --compiler "$BLAISE"
+timeout 60s pasbuild test --compiler "$BLAISE"
+(cd examples/basic && pasbuild compile --compiler "$BLAISE" && target/di-example)
+----
+
+The test timeout bounds the concurrent cases if a synchronization regression stops them from completing.
+
+The example is a separate PasBuild project. Its manifest compiles against the library sources in this checkout. PasBuild can also install the library as a source-based artifact for a consumer declaring a `blaise-di` dependency; an isolated Linux install and consumer build verified that path. The library and example manifests compile in source mode because the tested compiler cannot reload some of these generic signatures from its incremental cache. Use `--no-incremental` (or the same compiler option in the manifest) in projects that use the installed source artifact.
